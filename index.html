@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<title>Sky Ninja Ultimate</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#06101d;color:#fff;font-family:Arial}
+#game{position:relative;width:100vw;height:100vh;overflow:hidden}
+#bg{position:absolute;inset:0;background:
+linear-gradient(rgba(0,255,255,.07) 1px,transparent 1px),
+linear-gradient(90deg,rgba(0,255,255,.07) 1px,transparent 1px);
+background-size:40px 40px;animation:grid 5s linear infinite}
+@keyframes grid{to{background-position:0 40px}}
+.obj{position:absolute;padding:18px 28px;border-radius:999px;font-weight:bold;user-select:none}
+.yes{background:#00d96f}.no{background:#ff5252}.dis{background:#ffbf2f;color:#000}.bomb{background:#111;border:3px solid red}
+.trail,.spark,.popup,.slash{position:absolute;pointer-events:none}
+#hud,#question{position:absolute;z-index:20;background:rgba(0,0,0,.45);padding:10px;border-radius:10px;border:1px solid cyan}
+#hud{left:10px;top:10px} #question{top:10px;left:50%;transform:translateX(-50%)}
+#mute{position:absolute;right:10px;top:10px;z-index:20}
+#overlay{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;align-items:center;background:rgba(0,0,0,.85);z-index:30}
+.shake{animation:shake .4s}
+@keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-10px)}75%{transform:translateX(10px)}}
+</style></head><body>
+<div id="game"><div id="bg"></div>
+<div id="hud">Level <span id="lvl">1</span><br>Score <span id="score">0</span><br>Combo <span id="combo">1x</span></div>
+<div id="question"></div>
+<button id="mute">Music ON</button>
+<div id="overlay"><h1>Sky Ninja Ultimate</h1><button onclick="startGame()">Start</button></div>
+</div>
+<script>
+const questions=[["Should you ask before playing games online?","YES"],["Can you be respectful online?","YES"],["Is it safe to share your favorite book online?","YES"],["Can you tell someone if you feel unsafe online?","YES"],["Is it safe to share your real name online?","NO"],["Is it safe to share your birthday online?","NO"],["Can you give strangers your phone number?","NO"],["Should you post pictures of your friends online?","NO"],["Is it safe to share your school online?","NO"],["Can you share your password online?","NO"]];
+let level=0,score=0,combo=0,objs=[],spawn,music=true,musicLoop;
+const game=document.getElementById('game');
+function upd(){lvl.textContent=level+1;score.textContent=window.score;document.getElementById('combo').textContent=(combo<2?1:combo<4?2:combo<6?3:5)+'x';question.textContent=questions[level][0]}
+function beep(f,d){let a=new(window.AudioContext||webkitAudioContext)();let o=a.createOscillator(),g=a.createGain();o.frequency.value=f;o.connect(g);g.connect(a.destination);g.gain.value=.05;o.start();setTimeout(()=>{o.stop();a.close()},d)}
+function correct(){beep(800,100);setTimeout(()=>beep(1100,100),100)}
+function wrong(){beep(180,250)}
+function bombSound(){beep(80,500)}
+function musicTick(){if(music)beep(220+Math.random()*80,120)}
+mute.onclick=()=>{music=!music;mute.textContent=music?'Music ON':'Music OFF'}
+
+function popup(txt,x,y){let p=document.createElement('div');p.className='popup';p.innerHTML=txt;p.style.left=x+'px';p.style.top=y+'px';game.appendChild(p);let t=0;(function a(){t++;p.style.transform=`translateY(${-t}px)`;p.style.opacity=1-t/50;if(t<50)requestAnimationFrame(a);else p.remove();})();}
+function trail(x,y){let t=document.createElement('div');t.className='trail';t.style.left=x+'px';t.style.top=y+'px';t.style.width='12px';t.style.height='12px';t.style.borderRadius='50%';t.style.background='cyan';game.appendChild(t);let c=0;(function a(){c++;t.style.opacity=1-c/20;if(c<20)requestAnimationFrame(a);else t.remove();})();}
+function slash(x1,y1,x2,y2){let s=document.createElement('div');s.className='slash';s.style.left=x1+'px';s.style.top=y1+'px';s.style.width=Math.hypot(x2-x1,y2-y1)+'px';s.style.height='4px';s.style.background='white';s.style.transformOrigin='0 50%';s.style.transform=`rotate(${Math.atan2(y2-y1,x2-x1)}rad)`;game.appendChild(s);setTimeout(()=>s.remove(),120);}
+function explode(x,y){game.classList.add('shake');setTimeout(()=>game.classList.remove('shake'),400);for(let i=0;i<40;i++){let s=document.createElement('div');s.className='spark';s.innerHTML='✦';s.style.left=x+'px';s.style.top=y+'px';game.appendChild(s);let vx=Math.random()*16-8,vy=Math.random()*16-8,t=0;(function a(){t++;s.style.transform=`translate(${vx*t}px,${vy*t}px)`;s.style.opacity=1-t/30;if(t<30)requestAnimationFrame(a);else s.remove();})();}}
+function spawnObj(text,cls){
+ let d=document.createElement('div');d.className='obj '+cls;d.textContent=text;game.appendChild(d);
+ let speed=10+level;
+ let o={el:d,text,cls,x:Math.random()*innerWidth,y:innerHeight+50,vx:Math.random()*8-4,vy:-(speed+Math.random()*4)};
+ objs.push(o);
+}
+function animate(){
+ objs=objs.filter(o=>o.el.parentNode);
+ objs.forEach(o=>{
+   o.vy+=0.16;o.x+=o.vx;o.y+=o.vy;
+   if(o.x<0||o.x>innerWidth-100)o.vx*=-1;
+   o.el.style.left=o.x+'px';o.el.style.top=o.y+'px';
+   trail(o.x+20,o.y+20);
+   if(o.y>innerHeight+150){o.el.remove();}
+ });
+ requestAnimationFrame(animate);
+}
+let last={x:0,y:0};
+function hitCheck(x,y){
+ objs.forEach(o=>{
+  let r=o.el.getBoundingClientRect();
+  if(x>r.left&&x<r.right&&y>r.top&&y<r.bottom){
+    let mult=(combo<2?1:combo<4?2:combo<6?3:5);
+    if(o.cls==='bomb'){
+      bombSound();explode(o.x,o.y);score=0;combo=0;level=0;
+      document.querySelectorAll('.obj').forEach(e=>e.remove());
+    } else if(o.text===questions[level][1]){
+      correct();combo++;score+=10*mult;popup('+'+(10*mult),o.x,o.y);level++;
+      document.querySelectorAll('.obj').forEach(e=>e.remove());
+      if(level>=questions.length){overlay.style.display='flex';overlay.innerHTML='<h1>You Win!</h1><h2>Score '+score+'</h2><button onclick="location.reload()">Play Again</button>';clearInterval(spawn);}
+    } else {
+      wrong();combo=0;score=Math.max(0,score-5);popup('-5',o.x,o.y);
+    }
+    o.el.remove();upd();
+  }
+ })
+}
+document.addEventListener('pointermove',e=>{slash(last.x,last.y,e.clientX,e.clientY);last={x:e.clientX,y:e.clientY};hitCheck(e.clientX,e.clientY)});
+function wave(){
+ spawnObj('YES','yes');spawnObj('NO','no');
+ let d=['MAYBE','NOT SURE','KIND OF'];spawnObj(d[Math.floor(Math.random()*3)],'dis');
+ if(Math.random()<0.5)spawnObj('💣','bomb');
+}
+function startGame(){
+ overlay.style.display='none';upd();
+ spawn=setInterval(wave,1000);
+ musicLoop=setInterval(musicTick,600);
+}
+animate();
+</script></body></html>
